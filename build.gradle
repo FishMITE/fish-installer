@@ -1,0 +1,39 @@
+plugins {
+    id 'java'
+}
+
+group = 'org.moddedmite'
+version = '0.1.101'
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.limingzxc.top/repository/maven-releases/' } }
+        filter { includeGroup 'dev.mite' }
+    }
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'dev.mite:mite-patcher:1.1.0'
+    implementation 'com.formdev:flatlaf:3.6.1'
+    implementation 'com.google.code.gson:gson:2.13.2'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+test { useJUnitPlatform() }
+
+jar {
+    from('LICENSE') {
+        into 'META-INF'
+        rename 'LICENSE', 'LICENSE-fish-installer'
+    }
+    manifest { attributes 'Main-Class': 'org.moddedmite.installer.Main', 'Multi-Release': 'true' }
+    from { configurations.runtimeClasspath.collect { zipTree(it) } }
+    exclude '**/module-info.class', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
