@@ -10,6 +10,7 @@ import java.nio.file.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.jar.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -137,6 +138,34 @@ class InstallerTest {
             assertTrue(text.contains("MITE-HDS.jar"));
             assertFalse(text.contains("lwjgl3"));
             assertFalse(text.contains("test.Client"));
+        }
+    }
+
+    @Test void generatedScriptStartsServerOnCurrentPlatform() throws Exception {
+        var data = runtime("4.0.2", List.of());
+        Path stage = Files.createDirectory(dir.resolve("Fish Server"));
+        Path loader = stage.resolve("libraries").resolve(Maven.path(Maven.FISH + data.loaderVersion()));
+        Files.createDirectories(loader.getParent());
+        try (var jar = new JarOutputStream(Files.newOutputStream(loader));
+             var entry = test.Server.class.getResourceAsStream("/test/Server.class")) {
+            jar.putNextEntry(new JarEntry("test/Server.class"));
+            entry.transferTo(jar);
+        }
+        ServerInstaller.writeScripts(stage, data, List.of());
+
+        var command = System.getProperty("os.name").startsWith("Windows")
+                ? new ProcessBuilder("cmd.exe", "/d", "/c", "start.bat", "probe")
+                : new ProcessBuilder("./start.sh", "probe");
+        command.environment().put("JAVA_HOME", System.getProperty("java.home"));
+        Path log = dir.resolve("server.log");
+        var process = command.directory(stage.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        try {
+            assertTrue(process.waitFor(30, TimeUnit.SECONDS), "Server script timed out");
+            String output = Files.readString(log);
+            assertEquals(0, process.exitValue(), output);
+            assertTrue(output.lines().anyMatch("nogui|probe"::equals), output);
+        } finally {
+            process.destroyForcibly();
         }
     }
 
