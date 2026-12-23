@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'org.moddedmite'
-version = '0.1.101'
+version = '0.1.102'
 
 repositories {
     exclusiveContent {

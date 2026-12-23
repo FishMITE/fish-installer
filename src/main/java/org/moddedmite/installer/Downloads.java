@@ -1,5 +1,7 @@
 package org.moddedmite.installer;
 
+import static org.moddedmite.installer.Language.text;
+
 import java.io.*;
 import java.net.*;
 import java.nio.file.*;
@@ -22,7 +24,7 @@ final class Downloads {
     static byte[] metadata(String url) throws IOException {
         try (var in = open(url)) {
             byte[] data = in.readNBytes(1048577);
-            if (data.length > 1048576) throw new IOException("元数据过大");
+            if (data.length > 1048576) throw new IOException(text("metadata.large"));
             return data;
         }
     }
@@ -54,12 +56,12 @@ final class Downloads {
                 try (var in = open(url)) {
                     Files.copy(in, temp, StandardCopyOption.REPLACE_EXISTING);
                 }
-                if (!matches(temp, expected)) throw new IOException("文件校验失败");
+                if (!matches(temp, expected)) throw new IOException(text("checksum.failed"));
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
                 return;
             } catch (IOException e) {
                 if (attempt == 3 || e instanceof FileNotFoundException)
-                    throw new IOException("下载失败 " + url + " (" + e.getMessage() + ")", e);
+                    throw new IOException(text("download.failed", url, e.getMessage()), e);
             } finally {
                 Files.deleteIfExists(temp);
             }

@@ -1,5 +1,7 @@
 package org.moddedmite.installer;
 
+import static org.moddedmite.installer.Language.text;
+
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -35,6 +37,9 @@ final class Maven {
         return parseVersions(Downloads.metadata(RELEASES + "org/moddedmite/fishloader/maven-metadata.xml"));
     }
 
+    static final Comparator<String> VERSION_ORDER = Comparator.comparing(
+            (String s) -> Arrays.stream(s.split("\\.")).mapToInt(Integer::parseInt).toArray(), Arrays::compare);
+
     static List<String> parseVersions(byte[] xml) throws Exception {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -45,9 +50,8 @@ final class Maven {
             String v = nodes.item(i).getTextContent().trim();
             if (v.matches("[0-9]+(\\.[0-9]+){2}")) versions.add(v);
         }
-        versions.sort(Comparator.comparing((String s) -> Arrays.stream(s.split("\\."))
-                .mapToInt(Integer::parseInt).toArray(), Arrays::compare).reversed());
-        if (versions.isEmpty()) throw new IOException("Maven 没有可用的正式版");
+        versions.sort(VERSION_ORDER.reversed());
+        if (versions.isEmpty()) throw new IOException(text("maven.empty"));
         return versions;
     }
 
@@ -55,7 +59,7 @@ final class Maven {
         String[] parts = coordinate.split(":", -1);
         if (parts.length < 3 || parts.length > 4 || Arrays.stream(parts).anyMatch(
                 p -> !p.matches("[A-Za-z0-9_][A-Za-z0-9_.+-]*") || p.contains("..") || p.endsWith(".")))
-            throw new IllegalArgumentException("无效的 Maven 坐标 " + coordinate);
+            throw new IllegalArgumentException(text("maven.invalid", coordinate));
         return parts[0].replace('.', '/') + "/" + parts[1] + "/" + parts[2] + "/"
                 + parts[1] + "-" + parts[2] + (parts.length == 4 ? "-" + parts[3] : "") + ".jar";
     }
@@ -99,7 +103,7 @@ final class Maven {
         String expected = checksums.getProperty(path);
         if (expected == null) {
             expected = new String(Downloads.metadata(url + ".sha1"), StandardCharsets.US_ASCII).trim().split("\\s+")[0];
-            if (!expected.matches("[a-fA-F0-9]{40}")) throw new IOException("无效的 SHA-1 " + url);
+            if (!expected.matches("[a-fA-F0-9]{40}")) throw new IOException(text("maven.sha1", url));
         }
         Path local = localLibraries.resolve(path);
         if (!file.equals(local) && Downloads.matches(local, expected)) {

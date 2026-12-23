@@ -1,5 +1,7 @@
 package org.moddedmite.installer;
 
+import static org.moddedmite.installer.Language.text;
+
 import com.google.gson.JsonParser;
 import java.io.*;
 import java.nio.file.*;
@@ -10,29 +12,16 @@ import java.util.zip.ZipFile;
 final class Resources {
     private static final String INDEX_HASH = "770572e819335b6c0a053f8378ad88eda189fc14";
     static final String PACK = "MITE Resource Pack 1.6.4.zip";
-    private static final String KIT = "org/moddedmite/mite-installer/1.6.4-R196/mite-installer-1.6.4-R196.zip";
-    private static final String KIT_HASH = "fb7ad265d05749e0cd1e54938f6c36ecbe9ea1d4d90d4a04c519615e1e0218c3";
 
     private Resources() {}
 
-    static Path serverKit(Path minecraft, Path work) throws IOException {
-        Path cached = minecraft.resolve(".fish-installer/mite-installer-1.6.4-R196.zip");
-        return Downloads.matches(cached, KIT_HASH) ? cached : installer(work);
-    }
-
-    static Path installer(Path cache) throws IOException {
-        Path kit = cache.resolve("mite-installer-1.6.4-R196.zip");
-        Downloads.fetch(Maven.RELEASES + KIT, kit, KIT_HASH);
-        return kit;
-    }
-
-    static void installPack(Path root, Path installer) throws IOException {
-        Path dir = Files.createDirectories(root.resolve("resourcepacks"));
+    static void installPack(Path root, Path installer, MiteRelease release) throws IOException {
+        Path dir = Files.createDirectories(root.resolve(release.packDirectory));
         Path target = dir.resolve(PACK);
         if (Files.exists(target) || Files.exists(dir.resolve("MITE Resource Pack 1.6.4"))) return;
         try (var zip = new ZipFile(installer.toFile())) {
-            var entry = zip.getEntry("MITE 1.6.4 Installation Files/1.6.4-MITE/" + PACK);
-            if (entry == null) throw new IOException("R196 安装包缺少资源包");
+            var entry = zip.getEntry(MiteRelease.KIT_ROOT + PACK);
+            if (entry == null) throw new IOException(text("pack.missing", release));
             Path temp = Files.createTempFile(dir, ".fish-", ".part");
             try {
                 try (var in = zip.getInputStream(entry)) {
