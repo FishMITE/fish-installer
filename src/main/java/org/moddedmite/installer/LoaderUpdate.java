@@ -97,7 +97,7 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
             throw new IOException(text("update.older", version(), target));
     }
 
-    void apply(String target, BiConsumer<Integer, String> progress) throws IOException, InterruptedException {
+    void apply(String target, boolean installRtx, BiConsumer<Integer, String> progress) throws IOException, InterruptedException {
         checkTarget(target);
         progress.accept(5, text("update.preparing", release, version(), target));
         var repo = new Maven(side == SERVER ? directory : directory.getParent().getParent());
@@ -109,7 +109,9 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
         var libraries = new ArrayList<Maven.Library>();
         libraries.add(main);
         libraries.addAll(repo.resolveAll(coordinates, progress));
-        var replacements = changes(next, libraries);
+        var rtx = side == CLIENT ? RtxRuntime.install(directory.getParent().getParent(), next, platform, installRtx, progress)
+                : List.<String>of();
+        var replacements = changes(next, libraries, rtx);
         if (replacements.isEmpty()) {
             progress.accept(100, text("update.current", target));
             return;
@@ -121,10 +123,14 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
     }
 
     Map<String, String> changes(FishRuntime next, List<Maven.Library> libraries) throws IOException {
+        return changes(next, libraries, List.of());
+    }
+
+    Map<String, String> changes(FishRuntime next, List<Maven.Library> libraries, List<String> rtx) throws IOException {
         Map<String, String> replacements = new LinkedHashMap<>();
         if (side == CLIENT) {
             String file = directory.getFileName() + ".json";
-            replacements.put(file, updateProfile(originals.get(file), next, libraries));
+            replacements.put(file, updateProfile(originals.get(file), next, libraries, rtx));
         } else {
             var coordinates = next.classpath(SERVER, null, legacy);
             var old = current.classpath(SERVER, null, legacy);
@@ -141,7 +147,7 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
         return replacements;
     }
 
-    private String updateProfile(String source, FishRuntime next, List<Maven.Library> libraries) throws IOException {
+    private String updateProfile(String source, FishRuntime next, List<Maven.Library> libraries, List<String> rtx) throws IOException {
         var profile = JsonParser.parseString(source).getAsJsonObject();
         var managed = new HashSet<>(current.classpath(CLIENT, platform, legacy));
         managed.add(Maven.FISH + version());
@@ -159,7 +165,8 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
         }
         // Older R196 profiles used the launcher's default directory, which can be isolated.
         boolean packChanged = addSharedPack(profile);
-        if (!packChanged && profile.get("libraries").equals(result) && version().equals(next.loaderVersion()))
+        boolean rtxChanged = RtxRuntime.update(profile, rtx);
+        if (!rtxChanged && !packChanged && profile.get("libraries").equals(result) && version().equals(next.loaderVersion()))
             return source;
         profile.add("libraries", result);
         profile.addProperty("mainClass", next.mainClass().client());

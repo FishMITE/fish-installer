@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.BiConsumer;
 
 record ClientInstaller(Path root, String version, MiteRelease release, String id,
-                       boolean legacy, boolean installResourcePack) {
+                       boolean legacy, boolean installResourcePack, boolean installRtx) {
     static final String VANILLA_SHA1 = "1703704407101cf72bd88e68579e3696ce733ecd";
 
     static Path defaultRoot() {
@@ -57,11 +57,12 @@ record ClientInstaller(Path root, String version, MiteRelease release, String id
 
             progress.accept(30, text("client.libs", platform, runtime.javaVersion()));
             libraries.addAll(repo.resolveAll(coordinates, progress));
+            var rtx = RtxRuntime.install(root, runtime, platform, installRtx, progress);
             progress.accept(82, text("client.audio"));
             int tracks = Resources.audio(root.resolve("assets"));
             progress.accept(95, text("client.profile", tracks));
             Files.writeString(stage.resolve(id + ".json"),
-                    VersionProfile.create(id, runtime, libraries, platform, release, installResourcePack));
+                    VersionProfile.create(id, runtime, libraries, platform, release, installResourcePack, rtx));
             if (installResourcePack) {
                 progress.accept(98, text("client.pack", release));
                 Resources.installPack(root, kit, release);

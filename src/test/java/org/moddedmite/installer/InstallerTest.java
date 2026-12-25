@@ -24,7 +24,7 @@ class InstallerTest {
         assertEquals(root, ClientInstaller.minecraft(dir));
         assertEquals(root, ClientInstaller.minecraft(root));
         Files.writeString(base.resolve("1.6.4.jar"), "invalid");
-        var job = new ClientInstaller(root, "4.0.2", MiteRelease.R196, "new", false, true);
+        var job = new ClientInstaller(root, "4.0.2", MiteRelease.R196, "new", false, true, false);
         assertThrows(IOException.class, () -> job.install((n, s) -> {}));
         assertFalse(Files.exists(root.resolve("versions/new")));
         var existing = Files.createDirectories(root.resolve("versions/new"));
@@ -99,7 +99,7 @@ class InstallerTest {
                 new FishRuntime.Entry("test.Client", "test.Server"), base, List.of("com.google.guava:guava:33.0"),
                 List.of("example:legacy:1"), new FishRuntime.Lwjgl(Maven.FISH + version + ":lwjgl3",
                 List.of("org.lwjgl:lwjgl:3"), Map.of("macos-arm64", List.of("org.lwjgl:lwjgl:3:natives-macos-arm64"),
-                "linux", List.of("org.lwjgl:lwjgl:3:natives-linux"))), vulkan);
+                "linux", List.of("org.lwjgl:lwjgl:3:natives-linux"))), vulkan, null);
     }
 
     @Test void selectedReleaseMustBeDeclaredForTheCorrectMinecraftVersion() throws Exception {

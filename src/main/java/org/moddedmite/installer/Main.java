@@ -20,10 +20,13 @@ public final class Main {
             Language.valueOf(args[1].toUpperCase(java.util.Locale.ROOT)).select();
             args = Arrays.copyOfRange(args, 2, args.length);
         }
+        boolean rtx = args.length >= 3 && ("--install".equals(args[0]) || "--update".equals(args[0]))
+                && "--rtx".equals(args[args.length - 1]);
+        if (rtx) args = Arrays.copyOf(args, args.length - 1);
         if ((args.length == 2 || args.length == 3) && "--update".equals(args[0])) {
             var update = LoaderUpdate.inspect(Path.of(args[1]));
             String target = args.length == 3 ? args[2] : Maven.versions().get(0);
-            update.apply(target, (n, message) -> System.out.println(n + "%  " + message));
+            update.apply(target, rtx, (n, message) -> System.out.println(n + "%  " + message));
             return;
         }
         MiteRelease release = MiteRelease.R196;
@@ -38,7 +41,7 @@ public final class Main {
         }
         if (args.length == 3 && "--install".equals(args[0])) {
             Path root = ClientInstaller.minecraft(Path.of(args[1]));
-            var job = new ClientInstaller(root, args[2], release, release.defaultId(args[2]), false, true);
+            var job = new ClientInstaller(root, args[2], release, release.defaultId(args[2]), false, true, rtx);
             System.out.println(job.install((n, message) -> System.out.println(n + "%  " + message)));
             return;
         }

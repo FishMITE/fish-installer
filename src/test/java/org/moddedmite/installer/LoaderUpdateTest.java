@@ -19,7 +19,7 @@ class LoaderUpdateTest {
                 List.of(), List.of("example:legacy:1"), new FishRuntime.Lwjgl(Maven.FISH + version + ":lwjgl3",
                 List.of("org.lwjgl:lwjgl:3"), Map.of("linux", List.of("org.lwjgl:lwjgl:3:natives-linux"))),
                 version.equals("4.1.0") ? new FishRuntime.Vulkan(List.of("org.lwjgl:lwjgl-vulkan:3"),
-                        Map.of("linux", List.of("org.lwjgl:lwjgl-vma:3:natives-linux"))) : null);
+                        Map.of("linux", List.of("org.lwjgl:lwjgl-vma:3:natives-linux"))) : null, null);
     }
 
     private List<Maven.Library> libraries(FishRuntime data) throws IOException {

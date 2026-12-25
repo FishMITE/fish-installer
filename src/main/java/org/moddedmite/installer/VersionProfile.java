@@ -9,6 +9,11 @@ final class VersionProfile {
 
     static String create(String id, FishRuntime runtime, List<Maven.Library> libraries, String platform,
                          MiteRelease release, boolean installResourcePack) {
+        return create(id, runtime, libraries, platform, release, installResourcePack, List.of());
+    }
+
+    static String create(String id, FishRuntime runtime, List<Maven.Library> libraries, String platform,
+                         MiteRelease release, boolean installResourcePack, List<String> rtx) {
         List<String> jvm = new ArrayList<>(List.of(
                 "--enable-native-access=ALL-UNNAMED",
                 "-Dlog4j.configurationFile=log4j2.xml",
@@ -20,6 +25,7 @@ final class VersionProfile {
         }
         jvm.add("-cp");
         jvm.add("${classpath}");
+        jvm.addAll(rtx);
         var game = new ArrayList<>(List.of("--username", "${auth_player_name}", "--session", "${auth_session}",
                 "--version", "1.6.4", "--gameDir", "${game_directory}", "--assetsDir", "${game_assets}"));
         if (installResourcePack) {
