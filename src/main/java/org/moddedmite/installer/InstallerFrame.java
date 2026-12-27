@@ -34,7 +34,6 @@ final class InstallerFrame extends JFrame {
     private final JButton refresh = new JButton();
     private final JButton update = new JButton();
     private final JButton install = new JButton();
-    private final JCheckBox rtx = new JCheckBox();
     private final JCheckBox legacy = new JCheckBox();
     private final JCheckBox resourcePack = new JCheckBox("", true);
     private final JLabel detection = new JLabel();
@@ -141,8 +140,6 @@ final class InstallerFrame extends JFrame {
         refresh.setText(text("refresh"));
         update.setText(text("update.button"));
         update.setToolTipText(text("update.tip"));
-        rtx.setText(text("rtx.option"));
-        rtx.setToolTipText(text("rtx.tip"));
         legacy.setText(text("legacy"));
         resourcePack.setText(text("pack"));
         hint.setText(text("pack.folder", release().packDirectory));
@@ -261,7 +258,6 @@ final class InstallerFrame extends JFrame {
         } else {
             options.add(resourcePack);
             options.add(hint);
-            if (RtxRuntime.supportedHost()) options.add(rtx);
         }
         row(4, "", options, null);
         install.setText(installLabel());
@@ -334,7 +330,7 @@ final class InstallerFrame extends JFrame {
         }
         detection.setForeground(found ? ACCENT_TEXT : ERROR);
         for (var field : List.of(client, server, serverJar, serverDir, serverName, chooseJar, chooseDir,
-                folder, releases, versions, name, browse, refresh, legacy, resourcePack, rtx)) field.setEnabled(!busy);
+                folder, releases, versions, name, browse, refresh, legacy, resourcePack)) field.setEnabled(!busy);
         update.setEnabled(!busy && versions.getSelectedItem() != null);
         install.setEnabled(!busy && found && versions.getSelectedItem() != null);
     }
@@ -351,7 +347,6 @@ final class InstallerFrame extends JFrame {
 
     private void chooseUpdate() {
         boolean dedicated = server.isSelected();
-        boolean installRtx = !dedicated && rtx.isSelected();
         var chooser = new JFileChooser();
         chooser.setDialogTitle(text(dedicated ? "update.chooseServer" : "update.chooseClient"));
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -381,7 +376,7 @@ final class InstallerFrame extends JFrame {
                 return;
             }
             background(Task.UPDATE, () -> {
-                job.apply(target, installRtx, this::publishProgress);
+                job.apply(target, this::publishProgress);
                 return job.directory();
             }, path -> JOptionPane.showMessageDialog(this, status.getText() + "\n" + path
                     + (dedicated ? "" : "\n" + text("update.refresh")), text("update.title"),
@@ -401,7 +396,7 @@ final class InstallerFrame extends JFrame {
                             + "\n" + text("server.next"), text("done"), JOptionPane.INFORMATION_MESSAGE));
         } else {
             var job = new ClientInstaller(ClientInstaller.minecraft(Path.of(folder.getText())),
-                    version, release(), name.getText().strip(), legacy.isSelected(), resourcePack.isSelected(), rtx.isSelected());
+                    version, release(), name.getText().strip(), legacy.isSelected(), resourcePack.isSelected());
             background(Task.INSTALL, () -> job.install(this::publishProgress),
                     path -> JOptionPane.showMessageDialog(this, status.getText() + "\n" + text("client.next") + "\n"
                             + path.getFileName(), text("done"), JOptionPane.INFORMATION_MESSAGE));

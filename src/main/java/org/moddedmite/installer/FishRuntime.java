@@ -11,8 +11,7 @@ import java.util.jar.JarFile;
 
 record FishRuntime(int schemaVersion, String loaderVersion, int javaVersion, Game game, List<Game> compatibleGames,
                    Entry mainClass, List<String> libraries, List<String> bundledLibraries,
-                   List<String> legacyLibraries, Lwjgl lwjgl3, Vulkan vulkan, RtxWindows rtxWindows) {
-    record RtxWindows(String sha256, String streamline) {}
+                   List<String> legacyLibraries, Lwjgl lwjgl3, Vulkan vulkan) {
     record Game(String minecraft, int release) {}
     record Entry(String client, String server) {}
     record Lwjgl(String compatibility, List<String> libraries, Map<String, List<String>> natives) {}
