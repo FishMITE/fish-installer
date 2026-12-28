@@ -23,9 +23,14 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
         if (dir.getParent() == null || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS))
             throw new IOException(text("update.invalid"));
         if (Files.isRegularFile(dir.resolve(ServerInstaller.GAME))) return server(dir);
-        if (!dir.getParent().endsWith("versions")) throw new IOException(text("update.invalid"));
         try {
-            return client(dir);
+            Path instance = ClientInstaller.minecraft(dir);
+            if (PrismInstance.matches(instance)) {
+                PrismInstance.inspect(instance);
+                return client(instance.resolve("patches"), true);
+            }
+            if (!dir.getParent().endsWith("versions")) throw new IOException(text("update.invalid"));
+            return client(dir, false);
         } catch (JsonParseException | IllegalStateException | ClassCastException | NullPointerException e) {
             throw new IOException(text("update.invalid"), e);
         }
@@ -36,11 +41,11 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
         return Files.readString(path);
     }
 
-    private static LoaderUpdate client(Path dir) throws IOException {
-        String id = dir.getFileName().toString();
+    private static LoaderUpdate client(Path dir, boolean prism) throws IOException {
+        String id = prism ? "net.minecraft" : dir.getFileName().toString();
         String source = read(dir.resolve(id + ".json"));
         var profile = JsonParser.parseString(source).getAsJsonObject();
-        if (!id.equals(profile.get("id").getAsString()) || profile.has("inheritsFrom"))
+        if (!id.equals(profile.get(prism ? "uid" : "id").getAsString()) || profile.has("inheritsFrom"))
             throw new IOException(text("update.invalid"));
         var names = new HashSet<String>();
         String version = null;
@@ -53,8 +58,8 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
             }
         }
         if (version == null) throw new IOException(text("update.invalid"));
-        var release = MiteRelease.detect(dir.resolve(id + ".jar"));
-        var runtime = installed(dir.getParent().getParent(), version, CLIENT, release);
+        var release = MiteRelease.detect(prism ? dir.getParent().resolve(PrismInstance.GAME) : dir.resolve(id + ".jar"));
+        var runtime = installed(clientRoot(dir, prism), version, CLIENT, release);
         if (!runtime.mainClass().client().equals(profile.get("mainClass").getAsString())
                 || !names.contains(runtime.lwjgl3().compatibility()))
             throw new IOException(text("update.invalid"));
@@ -63,6 +68,14 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
                 .map(Map.Entry::getKey).findFirst().orElseThrow(() -> new IOException(text("update.invalid")));
         boolean legacy = runtime.legacyLibraries().stream().anyMatch(names::contains);
         return new LoaderUpdate(dir, CLIENT, release, runtime, platform, legacy, Map.of(id + ".json", source));
+    }
+
+    private static Path clientRoot(Path dir, boolean prism) {
+        return prism ? PrismInstance.shared(dir.getParent()) : dir.getParent().getParent();
+    }
+
+    private boolean prism() {
+        return directory.endsWith("patches") && originals.containsKey(PrismInstance.PATCH);
     }
 
     private static LoaderUpdate server(Path dir) throws IOException {
@@ -100,7 +113,7 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
     void apply(String target, BiConsumer<Integer, String> progress) throws IOException, InterruptedException {
         checkTarget(target);
         progress.accept(5, text("update.preparing", release, version(), target));
-        var repo = new Maven(side == SERVER ? directory : directory.getParent().getParent());
+        var repo = new Maven(side == SERVER ? directory : clientRoot(directory, prism()));
         String loader = Maven.FISH + target;
         var main = repo.resolve(loader);
         var next = FishRuntime.read(repo.file(loader), target, side, release);
@@ -123,7 +136,7 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
     Map<String, String> changes(FishRuntime next, List<Maven.Library> libraries) throws IOException {
         Map<String, String> replacements = new LinkedHashMap<>();
         if (side == CLIENT) {
-            String file = directory.getFileName() + ".json";
+            String file = prism() ? PrismInstance.PATCH : directory.getFileName() + ".json";
             replacements.put(file, updateProfile(originals.get(file), next, libraries));
         } else {
             var coordinates = next.classpath(SERVER, null, legacy);
@@ -163,7 +176,9 @@ record LoaderUpdate(Path directory, FishRuntime.Side side, MiteRelease release, 
             return source;
         profile.add("libraries", result);
         profile.addProperty("mainClass", next.mainClass().client());
-        if (current.javaVersion() != next.javaVersion())
+        if (prism())
+            profile.add("compatibleJavaMajors", JSON.toJsonTree(List.of(next.javaVersion())));
+        else if (current.javaVersion() != next.javaVersion())
             profile.add("javaVersion", JSON.toJsonTree(VersionProfile.javaVersion(next)));
         return JSON.toJson(profile);
     }

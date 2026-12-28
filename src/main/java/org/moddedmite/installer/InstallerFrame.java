@@ -307,6 +307,7 @@ final class InstallerFrame extends JFrame {
 
     private void updateState() {
         boolean found = false;
+        boolean prism = false;
         detection.setToolTipText(null);
         try {
             if (server.isSelected()) {
@@ -319,9 +320,11 @@ final class InstallerFrame extends JFrame {
                     found = true;
                 }
             } else {
-                found = !folder.getText().isBlank() && Files.isRegularFile(ClientInstaller.vanilla(
-                        ClientInstaller.minecraft(Path.of(folder.getText()))));
-                detection.setText(found ? text("game.found") : text("game.missing"));
+                Path root = ClientInstaller.minecraft(Path.of(folder.getText()));
+                prism = PrismInstance.matches(root);
+                found = !folder.getText().isBlank() && Files.isRegularFile(ClientInstaller.vanilla(root));
+                detection.setText(text(found ? (prism ? "prism.found" : "game.found") : "game.missing"));
+                hint.setText(text(prism ? "prism.pack" : "pack.folder", release().packDirectory));
             }
         } catch (InvalidPathException ex) {
             detection.setText(text("path.invalid"));
@@ -331,6 +334,7 @@ final class InstallerFrame extends JFrame {
         detection.setForeground(found ? ACCENT_TEXT : ERROR);
         for (var field : List.of(client, server, serverJar, serverDir, serverName, chooseJar, chooseDir,
                 folder, releases, versions, name, browse, refresh, legacy, resourcePack)) field.setEnabled(!busy);
+        name.setEnabled(!busy && !prism);
         update.setEnabled(!busy && versions.getSelectedItem() != null);
         install.setEnabled(!busy && found && versions.getSelectedItem() != null);
     }
@@ -353,7 +357,8 @@ final class InstallerFrame extends JFrame {
         chooser.setFileHidingEnabled(false);
         try {
             Path start = dedicated ? Path.of(serverDir.getText())
-                    : ClientInstaller.minecraft(Path.of(folder.getText())).resolve("versions");
+                    : ClientInstaller.minecraft(Path.of(folder.getText()));
+            if (!dedicated) start = PrismInstance.matches(start) ? start.getParent() : start.resolve("versions");
             if (Files.isDirectory(start)) chooser.setCurrentDirectory(start.toFile());
         } catch (InvalidPathException ignored) {
             // The existing installation may be elsewhere.
@@ -398,7 +403,7 @@ final class InstallerFrame extends JFrame {
             var job = new ClientInstaller(ClientInstaller.minecraft(Path.of(folder.getText())),
                     version, release(), name.getText().strip(), legacy.isSelected(), resourcePack.isSelected());
             background(Task.INSTALL, () -> job.install(this::publishProgress),
-                    path -> JOptionPane.showMessageDialog(this, status.getText() + "\n" + text("client.next") + "\n"
+                    path -> JOptionPane.showMessageDialog(this, status.getText() + "\n" + text(PrismInstance.matches(path) ? "prism.next" : "client.next") + "\n"
                             + path.getFileName(), text("done"), JOptionPane.INFORMATION_MESSAGE));
         }
     }

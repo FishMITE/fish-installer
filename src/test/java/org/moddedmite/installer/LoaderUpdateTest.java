@@ -28,6 +28,24 @@ class LoaderUpdateTest {
         return names.stream().map(name -> new Maven.Library(name, Map.of())).toList();
     }
 
+    @Test void updatesPrismPatchWithoutReplacingLaunchArguments() throws Exception {
+        var old = runtime("4.0.2");
+        var next = runtime("4.1.0");
+        String standard = VersionProfile.create("id", old, libraries(old), "macos-arm64", MiteRelease.R195, true);
+        String patch = PrismInstance.profile(standard, MiteRelease.R195);
+        var update = new LoaderUpdate(dir.resolve("patches"), CLIENT, MiteRelease.R195, old, "linux", true,
+                Map.of(PrismInstance.PATCH, patch));
+        String changed = update.changes(next, libraries(next)).get(PrismInstance.PATCH);
+        var profile = JsonParser.parseString(changed).getAsJsonObject();
+        assertEquals("local", profile.getAsJsonObject("mainJar").get("MMC-hint").getAsString());
+        assertEquals(25, profile.getAsJsonArray("compatibleJavaMajors").get(0).getAsInt());
+        assertTrue(changed.contains("-XstartOnFirstThread"));
+        assertTrue(changed.contains("${game_directory}/resourcepacks-R195"));
+        assertFalse(changed.contains("${classpath}"));
+        assertTrue(changed.contains(Maven.FISH + "4.1.0:lwjgl3"));
+        assertFalse(changed.contains(Maven.FISH + "4.0.2"));
+    }
+
     @Test void updatesClientInPlaceAndKeepsUserOptions() throws Exception {
         var old = runtime("4.0.2");
         var next = runtime("4.1.0");
